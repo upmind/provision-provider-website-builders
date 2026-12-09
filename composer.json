@@ -10,8 +10,8 @@
         }
     ],
     "require": {
-        "php": "^8.3",
-        "upmind/provision-provider-base": "dev-feature/base-v5-support as 5.0.0",
+        "php": "^8.4",
+        "upmind/provision-provider-base": "dev-v5-dev as 5.0.0",
         "ext-json": "*"
     },
     "require-dev": {
