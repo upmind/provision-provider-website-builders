@@ -214,17 +214,24 @@ class Provider extends Category implements ProviderInterface
 
     /**
      * Terminate the whole account if the order's plan is its only plan. Otherwise terminate the plan only.
+     * An order whose plan is already gone returns success.
      *
      * @throws \Upmind\ProvisionBase\Exception\ProvisionFunctionError
      * @throws \Throwable
      */
     public function terminate(AccountIdentifier $params): ResultData
     {
+        $planId = (string)$params->account_reference;
+
         try {
             $serviceId = $this->getServiceId($params->site_builder_user_id);
-            $planId = (string)$params->account_reference;
+            $plans = $this->getPlans($serviceId);
 
-            if ($this->isOnlyPlan($serviceId, $planId)) {
+            if ($this->findPlan($plans, $planId) === null) {
+                return $this->okResult('Plan already terminated', ['plan_id' => $planId]);
+            }
+
+            if (count($plans) === 1) {
                 $result = $this->api()->terminateAccount($serviceId);
 
                 return $this->okResult('Account terminated', [], ['response_data' => $result]);
@@ -234,6 +241,10 @@ class Provider extends Category implements ProviderInterface
 
             return $this->okResult('Plan terminated', [], ['response_data' => $result]);
         } catch (Throwable $e) {
+            if ($this->isPlanNotFoundError($e)) {
+                return $this->okResult('Plan already terminated', ['plan_id' => $planId]);
+            }
+
             $this->handleException($e);
         }
     }
@@ -326,15 +337,53 @@ class Provider extends Category implements ProviderInterface
      */
     protected function getPlan(array $plans, string $planId): array
     {
+        $plan = $this->findPlan($plans, $planId);
+
+        if ($plan === null) {
+            $this->errorResult('Plan not found on this account', [
+                'plan_id' => $planId,
+            ]);
+        }
+
+        return $plan;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $plans
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function findPlan(array $plans, string $planId): ?array
+    {
         foreach ($plans as $plan) {
             if ((string)($plan['plan_id'] ?? '') === $planId) {
                 return $plan;
             }
         }
 
-        $this->errorResult('Plan not found on this account', [
-            'plan_id' => $planId,
-        ]);
+        return null;
+    }
+
+    /**
+     * Whether the API answered 404 "Plan not found".
+     */
+    protected function isPlanNotFoundError(Throwable $e): bool
+    {
+        if (!($e instanceof RequestException) || !$e->hasResponse()) {
+            return false;
+        }
+
+        /** @var \Psr\Http\Message\ResponseInterface $response */
+        $response = $e->getResponse();
+
+        if ($response->getStatusCode() !== 404) {
+            return false;
+        }
+
+        $responseData = json_decode($response->getBody()->__toString(), true);
+
+        return is_array($responseData)
+            && stripos((string)($responseData['error'] ?? ''), 'Plan not found') !== false;
     }
 
     /**
