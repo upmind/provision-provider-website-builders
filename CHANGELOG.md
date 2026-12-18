@@ -2,7 +2,7 @@
 
 All notable changes to the package will be documented in this file.
 
-## Unreleased
+## v2.5.13 - 2026-12-18
 
 - Implement BrandForge provider
 
