@@ -39,11 +39,6 @@ class Provider extends Category implements ProviderInterface
      */
     private const ENDED_PLAN_STATUSES = ['inactive', 'cancelled', 'canceled', 'terminated', 'deleted', 'expired'];
 
-    /**
-     * `package_reference` for an order whose plan has ended.
-     */
-    private const ENDED_PLAN_PACKAGE_REFERENCE = 'ended';
-
     protected Configuration $configuration;
 
     protected ?BrandForgeApi $api = null;
@@ -170,23 +165,18 @@ class Provider extends Category implements ProviderInterface
 
     /**
      * Suspend the whole account if the order's plan is its only plan. Otherwise suspend the plan only.
-     * An order whose plan has already ended returns success.
      *
      * @throws \Upmind\ProvisionBase\Exception\ProvisionFunctionError
      * @throws \Throwable
      */
     public function suspend(AccountIdentifier $params): AccountInfo
     {
-        $serviceId = null;
-        $planId = (string)$params->account_reference;
-
         try {
             $serviceId = $this->getServiceId($params->site_builder_user_id);
+            $planId = (string)$params->account_reference;
             $plans = $this->getPlans($serviceId);
 
-            if ($this->findPlan($plans, $planId) === null) {
-                return $this->getEndedPlanInfo($serviceId, $planId);
-            }
+            $this->getPlan($plans, $planId);
 
             if (count($plans) === 1) {
                 $this->api()->suspendAccount($serviceId);
@@ -198,10 +188,6 @@ class Provider extends Category implements ProviderInterface
 
             return $this->getAccountInfo($serviceId, $planId, 'Plan suspended');
         } catch (Throwable $e) {
-            if ($serviceId !== null && $this->isPlanNotFoundError($e)) {
-                return $this->getEndedPlanInfo($serviceId, $planId);
-            }
-
             $this->handleException($e);
         }
     }
@@ -304,20 +290,6 @@ class Provider extends Category implements ProviderInterface
                 ],
             ],
         ])->setMessage($message);
-    }
-
-    /**
-     * Account info for an order whose plan has ended. The API no longer lists the plan, so its plan code is unknown.
-     */
-    protected function getEndedPlanInfo(string $serviceId, string $planId): AccountInfo
-    {
-        return AccountInfo::create([
-            'site_builder_user_id' => $serviceId,
-            'account_reference' => $planId,
-            'domain_name' => null,
-            'package_reference' => self::ENDED_PLAN_PACKAGE_REFERENCE,
-            'suspended' => true,
-        ])->setMessage('Plan already ended');
     }
 
     /**
