@@ -55,7 +55,8 @@ class Provider extends Category implements ProviderInterface
     {
         return AboutData::create()
             ->setName('BrandForge')
-            ->setDescription('Create, manage and log into BrandForge brand builder accounts');
+            ->setDescription('Create, manage and log into BrandForge brand builder accounts')
+            ->setLogoUrl('https://api.upmind.io/images/logos/provision/brandforge-logo@2x.png');
     }
 
     /**

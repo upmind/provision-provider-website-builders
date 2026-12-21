@@ -2,6 +2,10 @@
 
 All notable changes to the package will be documented in this file.
 
+## Unreleased
+
+- Add the BrandForge provider logo URL
+
 ## v2.14.0 - 2026-12-18
 
 - Implement BrandForge provider
